@@ -1,0 +1,10 @@
+# Every text file is LF on disk on both PCs, whatever core.autocrlf says: the editing tools write LF, and
+# a CRLF checkout left files with mixed endings that scripted edits failed to match.
+* text=auto eol=lf
+# cmd.exe wants CRLF.
+*.cmd text eol=crlf
+# Git hooks run under sh, which chokes on CRLF.
+scripts/hooks/* text eol=lf
+*.jpg binary
+*.onnx binary
+*.ttf binary

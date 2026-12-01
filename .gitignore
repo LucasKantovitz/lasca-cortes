@@ -1,0 +1,26 @@
+# Dependencies (reinstalled with npm install)
+node_modules/
+
+# Whisper models: 75 MB to 550 MB each, downloaded by the app on first use
+models/*
+# ...except the face detector, which ships with the app (1.2 MB, see ticket 08)
+!models/rosto-ultraface-rfb-320.onnx
+!models/rosto-ultraface-rfb-320.LICENSE.txt
+# ...and the active speaker detector for "Quem fala" (4.1 MB, MIT, see ticket 11)
+!models/fala-light-asd.onnx
+!models/fala-light-asd.LICENSE.txt
+
+# Transcript cache, regenerated per video (also the installer's build files)
+cache/
+
+# Installers built by npm run instalador (ticket 28): they go to a GitHub Release, not to git
+dist/
+
+# User preferences and the encrypted API key: personal, never versioned
+data/
+
+# OS and editor noise
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

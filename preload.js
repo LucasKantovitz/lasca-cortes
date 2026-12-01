@@ -1,0 +1,58 @@
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+const on = (channel) => (cb) => {
+  const listener = (_e, payload) => cb(payload);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
+contextBridge.exposeInMainWorld("lasca", {
+  checkTools: () => ipcRenderer.invoke("tools:check"),
+  about: () => ipcRenderer.invoke("app:about"),
+  getSettings: () => ipcRenderer.invoke("settings:get"),
+  saveSettings: (patch) => ipcRenderer.invoke("settings:set", patch),
+  aiStatus: () => ipcRenderer.invoke("ai:status"),
+  saveApiKey: (key) => ipcRenderer.invoke("ai:save-key", key),
+  testApiKey: () => ipcRenderer.invoke("ai:test"),
+  removeApiKey: () => ipcRenderer.invoke("ai:remove-key"),
+  aiPickClips: (args) => ipcRenderer.invoke("ai:pick-clips", args),
+  cancelAiPick: () => ipcRenderer.invoke("ai:cancel"),
+  pickVideo: () => ipcRenderer.invoke("video:pick"),
+  loadVideo: (file) => ipcRenderer.invoke("video:load", file),
+  loadProject: (file) => ipcRenderer.invoke("project:load", file),
+  saveProject: (file, data) => ipcRenderer.invoke("project:save", { file, data }),
+  saveProjectNow: (file, data) => ipcRenderer.sendSync("project:save-sync", { file, data }),
+  analyze: (args) => ipcRenderer.invoke("video:analyze", args),
+  cancelAnalysis: () => ipcRenderer.invoke("video:cancel-analysis"),
+  faceTrack: (args) => ipcRenderer.invoke("faces:track", args),
+  cancelFaces: () => ipcRenderer.invoke("faces:cancel"),
+  onFacesProgress: on("faces:progress"),
+  thumbnail: (file, time) => ipcRenderer.invoke("video:thumbnail", { file, time }),
+  whisperModels: () => ipcRenderer.invoke("whisper:models"),
+  transcribe: (args) => ipcRenderer.invoke("whisper:transcribe", args),
+  cancelTranscribe: () => ipcRenderer.invoke("whisper:cancel"),
+  onTranscribeProgress: on("transcribe:progress"),
+  checkYtDlp: () => ipcRenderer.invoke("ytdlp:check"),
+  updateYtDlp: () => ipcRenderer.invoke("ytdlp:update"),
+  downloadFolder: () => ipcRenderer.invoke("download:folder"),
+  download: (args) => ipcRenderer.invoke("download:run", args),
+  cancelDownload: () => ipcRenderer.invoke("download:cancel"),
+  onDownloadProgress: on("download:progress"),
+  transcribeLink: (args) => ipcRenderer.invoke("download:transcribe", args),
+  transcribeFile: (args) => ipcRenderer.invoke("transcript:file", args),
+  saveTranscript: (args) => ipcRenderer.invoke("transcript:save", args),
+  pickMedia: () => ipcRenderer.invoke("media:pick"),
+  copy: (text) => ipcRenderer.invoke("clipboard:write", text),
+  pickSrt: () => ipcRenderer.invoke("srt:pick"),
+  srtCues: (file) => ipcRenderer.invoke("srt:cues", file),
+  pickFolder: (opts) => ipcRenderer.invoke("folder:pick", opts),
+  defaultFolder: () => ipcRenderer.invoke("folder:default"),
+  reveal: (p) => ipcRenderer.invoke("path:reveal", p),
+  open: (p) => ipcRenderer.invoke("path:open", p),
+  existingExports: (args) => ipcRenderer.invoke("clips:existing", args),
+  exportClips: (args) => ipcRenderer.invoke("clips:export", args),
+  cancelExport: () => ipcRenderer.invoke("clips:cancel-export"),
+  pathForFile: (file) => webUtils.getPathForFile(file),
+  onAnalyzeProgress: on("analyze:progress"),
+  onExportProgress: on("export:progress"),
+});

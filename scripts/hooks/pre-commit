@@ -1,0 +1,9 @@
+#!/bin/sh
+# Blocks a commit whose lint (scripts/lint.js) or pure-logic checks fail (seconds, no FFmpeg or window). The full
+# `npm run check` and `npm run check:app` stay a step of the ticket workflow (CLAUDE.md).
+# Enabled once per clone with: git config core.hooksPath scripts/hooks
+node scripts/lint.js || exit 1
+node scripts/unit-check.js > /dev/null || {
+  echo "pre-commit: as verificações unitárias falharam. Rode: node scripts/unit-check.js" >&2
+  exit 1
+}

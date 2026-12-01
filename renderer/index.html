@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src file:; style-src 'self' 'unsafe-inline'; font-src 'self'" />
+  <title>Lasca</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25 17 4l9 7-6 17z" /><path d="M17 4l-3 14 12-7" /></svg>
+      <span>Lasca</span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="editor" class="on">Editor</button>
+      <button data-tab="downloads">Baixar <span class="pill" id="dl-badge" hidden>0</span></button>
+    </nav>
+    <div class="topbar-right">
+      <span class="tools" id="tools">Verificando FFmpeg…</span>
+      <button class="gear" id="btn-settings" title="Chave da IA e o que sai do computador">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" /></svg>
+        Configurações
+        <span class="ai-dot" id="ai-dot" title="IA ligada" hidden></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="empty" class="empty">
+    <div class="drop" id="drop">
+      <h1>Abra um vídeo para começar</h1>
+      <p>Escolha um podcast, uma live ou uma aula, ou solte o arquivo nesta tela. A Lasca ouve o vídeo inteiro, marca os trechos com mais energia e exporta cada um na vertical. Tudo roda no seu computador.</p>
+      <button class="primary big" id="btn-pick">Escolher vídeo…</button>
+      <small>MP4, MOV, MKV, WEBM e outros formatos que o FFmpeg lê</small>
+      <div class="empty-strip" aria-hidden="true"><i style="left:12%;width:7%"></i><i style="left:41%;width:10%"></i><i style="left:77%;width:5%"></i></div>
+    </div>
+  </main>
+
+  <main id="workspace" class="workspace" hidden>
+    <section class="stage">
+      <div class="stage-head">
+        <div class="video-meta" id="video-meta"></div>
+        <button class="ghost small" id="btn-open">Abrir outro vídeo…</button>
+      </div>
+      <div class="screens">
+        <div class="player" id="player">
+          <video id="video" preload="metadata"></video>
+          <div class="crop" id="crop"><div class="crop-frame" id="crop-frame"><span id="crop-label"></span></div></div>
+          <canvas class="pair-preview" id="pair-preview" title="Prévia da montagem com duas pessoas" hidden></canvas>
+          <canvas class="caption-preview" id="caption-preview" hidden></canvas>
+        </div>
+        <canvas class="vertical-preview" id="vertical-preview" title="Como o corte selecionado vai ficar" hidden></canvas>
+      </div>
+      <div class="transport">
+        <button class="icon" id="btn-play" title="Reproduzir (Espaço)">▶</button>
+        <span class="time" id="time">0:00 / 0:00</span>
+        <div class="transport-actions">
+          <button class="ghost small" id="btn-mark-in" title="Início do corte selecionado no ponto atual (I)">Início aqui <kbd>I</kbd></button>
+          <button class="ghost small" id="btn-mark-out" title="Fim do corte selecionado no ponto atual (O)">Fim aqui <kbd>O</kbd></button>
+          <button class="ghost small" id="btn-cut-out" title="Tira um trecho do meio do corte selecionado: aperte no começo do trecho e de novo no fim (X; Esc cancela)">Tirar trecho <kbd>X</kbd></button>
+          <button class="ghost small" id="btn-new-clip" title="Novo corte a partir do ponto atual (N)">+ Corte manual <kbd>N</kbd></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="panel find">
+        <h2>Encontrar momentos</h2>
+        <div class="row">
+          <label>Mínimo
+            <select id="opt-min">
+              <option value="10">10 s</option>
+              <option value="15">15 s</option>
+              <option value="20" selected>20 s</option>
+              <option value="30">30 s</option>
+              <option value="45">45 s</option>
+              <option value="60">1 min</option>
+            </select>
+          </label>
+          <label>Máximo
+            <select id="opt-max">
+              <option value="30">30 s</option>
+              <option value="45">45 s</option>
+              <option value="60">1 min</option>
+              <option value="90" selected>1 min 30 s</option>
+              <option value="120">2 min</option>
+              <option value="180">3 min</option>
+            </select>
+          </label>
+          <label>Até
+            <select id="opt-count">
+              <option value="3">3 cortes</option><option value="5">5 cortes</option><option value="10" selected>10 cortes</option><option value="15">15 cortes</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="opt-scenes" checked /> Considerar mudanças de cena <small>(mais lento)</small></label>
+        <p class="hint find-mode" id="find-mode"></p>
+        <div class="analyze-row">
+          <button class="primary" id="btn-analyze">Encontrar momentos</button>
+          <button class="ghost" id="btn-cancel-analyze" hidden>Cancelar</button>
+        </div>
+        <div class="progress" id="analyze-progress" hidden><div class="bar"><i></i></div><span></span></div>
+      </div>
+
+      <div class="panel captions">
+        <h2>Legendas automáticas</h2>
+        <div class="row">
+          <label>Qualidade
+            <select id="opt-model"></select>
+          </label>
+          <label>Idioma
+            <select id="opt-language">
+              <option value="pt" selected>Português</option>
+              <option value="en">Inglês</option>
+              <option value="es">Espanhol</option>
+              <option value="auto">Detectar</option>
+            </select>
+          </label>
+        </div>
+        <div class="analyze-row">
+          <button class="ghost" id="btn-transcribe">Gerar legendas</button>
+          <button class="ghost" id="btn-cancel-transcribe" hidden>Cancelar</button>
+        </div>
+        <div class="progress" id="transcribe-progress" hidden><div class="bar"><i></i></div><span></span></div>
+        <p class="hint" id="transcribe-status">Roda no seu computador com Whisper. O modelo é baixado uma vez.</p>
+      </div>
+
+      <div class="clips-head">
+        <h2>Cortes <span id="clip-count" class="pill">0</span></h2>
+        <button class="link" id="btn-toggle-all">Marcar todos</button>
+      </div>
+      <div class="progress faces-progress" id="faces-progress" hidden><div class="bar"><i></i></div><span></span></div>
+      <ul class="clips" id="clips">
+        <li class="clips-empty">Use "Encontrar momentos" ou marque um corte manual na linha do tempo.</li>
+      </ul>
+    </aside>
+
+    <section class="strip" aria-label="Tira do episódio">
+      <div class="timeline" id="timeline">
+        <canvas id="wave"></canvas>
+        <div class="regions" id="regions"></div>
+        <div class="playhead" id="playhead"></div>
+      </div>
+      <div class="legend"><span><i class="sw sw-energy"></i>Energia do áudio</span><span><i class="sw sw-cut"></i>Mudança de cena</span><span><i class="sw sw-clip"></i>Cortes: clique numa lasca para abrir o card</span></div>
+    </section>
+  </main>
+
+  <main id="downloads" class="downloads" hidden>
+    <section class="dl-form">
+      <h1>Baixar de redes sociais</h1>
+      <p class="hint">YouTube, Instagram, Facebook, TikTok, X, Twitch, Vimeo e centenas de outros sites. Só posts públicos. Use em vídeos seus ou que você tem permissão para usar.</p>
+      <textarea id="dl-urls" rows="4" placeholder="Cole um ou mais links, um por linha"></textarea>
+      <div class="dl-local">
+        <span>Ou transcreva um vídeo ou áudio do computador, com o tempo de cada palavra:</span>
+        <button class="ghost small" id="dl-file">Escolher arquivo…</button>
+        <span class="hint">ou arraste o arquivo para esta tela</span>
+      </div>
+      <div class="dl-options">
+        <label>Qualidade
+          <select id="dl-quality">
+            <option value="1080" selected>Até 1080p</option>
+            <option value="720">Até 720p (menor)</option>
+            <option value="audio">Só áudio</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="dl-transcribe" checked /> Transcrever depois de baixar</label>
+        <label class="dl-tr">Modelo <select id="dl-model"></select></label>
+        <label class="dl-tr">Idioma
+          <select id="dl-language">
+            <option value="pt" selected>Português</option>
+            <option value="en">Inglês</option>
+            <option value="es">Espanhol</option>
+            <option value="auto">Detectar</option>
+          </select>
+        </label>
+      </div>
+      <div class="dl-actions">
+        <span class="hint" id="dl-explain">"Baixar" pergunta a pasta a cada vez. "Só transcrever" traz só o que é falado, sem guardar o vídeo nem o som.</span>
+        <span class="tools" id="ytdlp-status"></span>
+        <button class="ghost" id="ytdlp-update" hidden>Atualizar o baixador</button>
+        <button class="ghost" id="dl-cancel" hidden>Cancelar atual</button>
+        <button class="ghost" id="dl-only">Só transcrever</button>
+        <button class="primary" id="dl-start">Baixar</button>
+      </div>
+    </section>
+    <ul class="dl-list" id="dl-list"></ul>
+    <audio id="dl-audio" preload="none" hidden></audio>
+  </main>
+
+  <footer class="exportbar" id="exportbar" hidden>
+    <div class="group">
+      <span class="label">Formato</span>
+      <div class="seg" id="aspect">
+        <button data-aspect="9:16" class="on">9:16</button>
+        <button data-aspect="4:5">4:5</button>
+        <button data-aspect="1:1">1:1</button>
+        <button data-aspect="16:9">16:9</button>
+      </div>
+    </div>
+    <div class="group">
+      <span class="label">Qualidade</span>
+      <div class="seg" id="quality">
+        <button data-quality="rapida" class="on">Rápida</button>
+        <button data-quality="alta">Alta</button>
+      </div>
+    </div>
+    <div class="group grow">
+      <span class="label">Legenda</span>
+      <select id="caption-source">
+        <option value="none">Sem legenda</option>
+        <option value="auto" disabled>Automática (gere antes)</option>
+        <option value="file">Arquivo .srt…</option>
+      </select>
+      <div class="seg" id="caption-style" title="Como a legenda aparece no corte">
+        <button data-style="curtas" class="on">Curtas</button>
+        <button data-style="frases">Frases</button>
+        <button data-style="palavras" title="Grupos curtos, com a palavra que está sendo dita em destaque">Palavra por palavra</button>
+      </div>
+      <span class="caption-warn" id="caption-warn" hidden></span>
+      <span class="path" id="srt-path"></span>
+    </div>
+    <div class="group grow">
+      <span class="label">Salvar em</span>
+      <button class="ghost small" id="btn-folder">Alterar</button>
+      <span class="path" id="out-path"></span>
+    </div>
+    <div class="group export-actions">
+      <div class="progress compact" id="export-progress" hidden><div class="bar"><i></i></div><span></span></div>
+      <button class="ghost" id="btn-cancel-export" hidden>Cancelar</button>
+      <button class="primary" id="btn-export" disabled>Exportar</button>
+    </div>
+  </footer>
+
+  <dialog class="settings" id="settings">
+    <header>
+      <h2>Configurações</h2>
+      <button class="ghost small" id="settings-close">Fechar</button>
+    </header>
+    <section>
+      <h3>IA para escolher os cortes <span class="pill" id="ai-state">desligada</span></h3>
+      <p class="hint">Opcional. Com uma chave da API da Anthropic, a Lasca pede ao <b id="ai-model"></b> para escolher os melhores trechos pela transcrição. Sem chave, a escolha continua sendo feita só no seu computador, pelo que é falado e pela energia do áudio.</p>
+
+      <div class="notice">
+        <b>O que sai do seu computador</b>
+        <ul>
+          <li>Somente o <b>texto da transcrição</b>, com os tempos de cada fala, enviado à Anthropic quando você pede para encontrar momentos.</li>
+          <li>O <b>vídeo e o áudio nunca saem</b> do computador.</li>
+          <li>O uso é cobrado na sua conta da Anthropic: <span id="ai-price"></span>. Um episódio de 1 hora custa poucos centavos de dólar.</li>
+        </ul>
+      </div>
+
+      <div class="key-saved" id="key-saved" hidden>
+        <span>Chave salva: <code id="key-hint"></code></span>
+        <button class="ghost small" id="key-test">Testar chave</button>
+        <button class="ghost small danger" id="key-remove">Remover</button>
+      </div>
+
+      <div class="key-form" id="key-form">
+        <label for="key-input">Chave da API</label>
+        <input type="password" id="key-input" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+        <label class="check"><input type="checkbox" id="key-consent" /> Entendi que o texto da transcrição será enviado à Anthropic.</label>
+        <div class="key-actions">
+          <button class="ghost small" id="key-cancel" hidden>Cancelar</button>
+          <button class="primary" id="key-save" disabled>Salvar e testar</button>
+        </div>
+      </div>
+      <button class="link" id="key-replace" hidden>Trocar chave</button>
+
+      <p class="key-status" id="key-status"></p>
+      <p class="hint small">A chave fica guardada criptografada pelo Windows, ligada ao seu usuário, e não aparece inteira de novo. Crie uma no Console da Anthropic, em "API keys".</p>
+    </section>
+    <footer class="about" id="about"></footer>
+  </dialog>
+
+  <!-- Same frame as the settings dialog. -->
+  <dialog class="settings" id="overwrite">
+    <header><h2 id="overwrite-title"></h2></header>
+    <section>
+      <p id="overwrite-text"></p>
+      <ul id="overwrite-list"></ul>
+      <div class="dialog-actions">
+        <button class="ghost small" id="overwrite-cancel">Cancelar</button>
+        <button class="primary" id="overwrite-ok">Substituir</button>
+      </div>
+    </section>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="shared.js"></script>
+  <script src="captions.js"></script>
+  <script src="export.js"></script>
+  <script src="clip.js"></script>
+  <script src="project.js"></script>
+  <script src="moments.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
